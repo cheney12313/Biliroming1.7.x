@@ -82,6 +82,7 @@
         <item>课程/课堂（cheese）</item>
         <item>会员购/商城（mall）</item>
         <item>活动/专题（activity/special）</item>
+        <item>漫画（comic/manga）</item>
     </string-array>
     <string-array name="home_recommend_values">
         <item>advertisement</item>
@@ -101,6 +102,7 @@
         <item>course</item>
         <item>mall</item>
         <item>activity</item>
+        <item>comic</item>
     </string-array>
     <string-array name="space_entries">
         <item>分页：主页</item>

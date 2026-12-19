@@ -52,6 +52,7 @@
         <item>課程/課堂（cheese）</item>
         <item>會員購/商城（mall）</item>
         <item>活動/專題（activity/special）</item>
+        <item>漫畫（comic/manga）</item>
     </string-array>
 
     <string-array name="space_entries">

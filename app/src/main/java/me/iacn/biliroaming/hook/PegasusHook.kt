@@ -122,6 +122,7 @@ class PegasusHook(classLoader: ClassLoader) : BaseHook(classLoader) {
         "course" to listOf("cheese", "course"),
         "mall" to listOf("mall", "shopping"),
         "activity" to listOf("activity"),
+        "comic" to listOf("comic", "manga"),
     )
 
     /** 按 `_` 边界比较，`mall` 不会命中 `small_cover_v2`，`ad` 不会命中 `loading` */
@@ -621,6 +622,7 @@ class PegasusHook(classLoader: ClassLoader) : BaseHook(classLoader) {
             val rawItems = json.getObjectOrNull("items") as? List<Any> ?: return
             val itemsBeforeFilter = rawItems.size
             val filterAd = "advertisement" in filterSet
+            val filterComic = "comic" in filterSet
             fun shouldBlockItem(rawItem: Any): Boolean = runCatchingOrNull {
                 val item = rawItem.toJsonHelper(json.javaClass)
                 if (isPurifyWhitelisted(item)) return@runCatchingOrNull false
@@ -633,9 +635,15 @@ class PegasusHook(classLoader: ClassLoader) : BaseHook(classLoader) {
                 val goto = (item.safeString("goto").ifEmpty {
                     runCatchingOrNull { rawItem.callMethodAs<String?>("getGoTo") }.orEmpty()
                 }).lowercase()
+                val uri = if (filterComic) {
+                    (item.safeString("uri").ifEmpty {
+                        runCatchingOrNull { rawItem.callMethodAs<String?>("getUri") }.orEmpty()
+                    }).lowercase()
+                } else ""
                 val hasAdInfo = filterAd && (item.getObjectOrNull("ad_info") != null ||
                     runCatchingOrNull { rawItem.callMethod("getAdInfo") } != null)
-                val blockedByType = isFilteredByType(cardGoto, cardType, goto) || hasAdInfo
+                val isComicUri = filterComic && (uri.startsWith("bilibili://comic") || uri.contains("manga.bilibili.com"))
+                val blockedByType = isFilteredByType(cardGoto, cardType, goto) || hasAdInfo || isComicUri
                 val blockedByRule = isLowCountVideo(item) || isContainsBlockKwd(item) ||
                     durationVideo(item) || isPurifyBlocked(item)
                 if (blockedByType || blockedByRule) {
