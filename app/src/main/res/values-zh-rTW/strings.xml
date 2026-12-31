@@ -3,7 +3,8 @@
     <string name="xposed_description">解鎖B站港澳台番劇限制</string>
     <string name="about">關於</string>
     <string name="version">版本</string>
-    <string name="author">作者</string>
+    <string name="author">原作者（上游倉庫）</string>
+    <string name="repo_title">目前版本倉庫</string>
     <string name="running_status_enable">已啟用</string>
     <string name="running_status_disable">未啟用</string>
     <string name="not_running_summary">嗶哩漫遊未啟動</string>
@@ -114,7 +115,7 @@
     <string name="comment_copy_summary">禁用長按評論/動態/影片簡介複製到剪貼簿（減少誤觸）</string>
     <string name="comment_copy_title">去除長按複製</string>
     <string name="comment_copy_enhance_title">長按自由複製</string>
-    <string name="comment_copy_enhance_summary">長按私信/評論/動態/影片簡介時彈出自由選擇對話框，需要開啟「去除長按複製」</string>
+    <string name="comment_copy_enhance_summary">點擊評論「複製」按鈕，或長按私信/動態/影片簡介時彈出自由選擇對話框</string>
     <string name="copy_comment_title">评论自由复制</string>
     <string name="copy_comment_summary">评论复制按钮可以自由复制</string>
     <string name="revert_live_room_feed_title">強制舊版直播間樣式</string>
@@ -267,6 +268,8 @@
     <string name="full_screen_quality_summary">設定影片全螢幕播放時預設的解析度，當播放器畫質選項為自動時此選項不生效，需開啟解鎖番劇限制選項</string>
     <string name="block_comment_guide_title">封鎖評論引導</string>
     <string name="block_comment_guide_summary">封鎖影片詳情頁及評論頁的評論引導提示</string>
+    <string name="block_comment_hotspot_title">封鎖評論區「大家在討論」</string>
+    <string name="block_comment_hotspot_summary">封鎖評論區中的「大家在討論」熱點討論卡片</string>
     <string name="disable_auto_refresh_title">禁止首頁自動重新整理</string>
     <string name="disable_auto_refresh_summary">禁止首頁內容在退至後台、切換其他頁面一段時間後返回或熱重啟時自動重新整理</string>
     <!--

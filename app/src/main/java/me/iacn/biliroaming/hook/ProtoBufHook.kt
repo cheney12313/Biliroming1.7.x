@@ -26,6 +26,7 @@ class ProtoBufHook(classLoader: ClassLoader) : BaseHook(classLoader) {
 
     private val unlockPlayLimit = sPrefs.getBoolean("play_arc_conf", false)
     private val blockCommentGuide = sPrefs.getBoolean("block_comment_guide", false)
+    private val blockCommentHotspot = sPrefs.getBoolean("block_comment_hotspot", false)
     private val disableMainPageStory = sPrefs.getBoolean("disable_main_page_story", false)
 
     // 以下为隐藏功能配置
@@ -138,6 +139,118 @@ class ProtoBufHook(classLoader: ClassLoader) : BaseHook(classLoader) {
         }
         val kContentClass = "com.bapis.bilibili.main.community.reply.v1.KContent".from(mClassLoader)
         val contentClass = "com.bapis.bilibili.main.community.reply.v1.Content".from(mClassLoader)
+        val kMainListReplyClass =
+            "com.bapis.bilibili.main.community.reply.v1.KMainListReply".from(mClassLoader)
+        val kDetailListReplyClass =
+            "com.bapis.bilibili.main.community.reply.v1.KDetailListReply".from(mClassLoader)
+        val detailListReplyClass =
+            "com.bapis.bilibili.main.community.reply.v1.DetailListReply".from(mClassLoader)
+        HookCompat.mark(
+            "block_comment_hotspot",
+            kMainListReplyClass != null || mainListReplyClass != null,
+            if (kMainListReplyClass != null) "KMainListReply.getMixedCards" else "MainListReply.getMixedCardsList"
+        )
+        if (blockCommentHotspot) {
+            fun isHotspotMixedCard(card: Any?): Boolean {
+                if (card == null) return false
+                val typeObj = card.callMethodOrNull("getType")
+                val typeStr = buildString {
+                    typeObj?.let {
+                        append(it.javaClass.name)
+                        append(' ')
+                        append(it.callMethodOrNullAs<String>("getName").orEmpty())
+                        append(' ')
+                        append(it.toString())
+                    }
+                }
+                if (typeStr.contains("HOTSPOT", ignoreCase = true)) return true
+                val itemStr = card.callMethodOrNull("getItem")?.toString().orEmpty()
+                if (itemStr.contains("Hotspot", ignoreCase = true) || itemStr.contains("大家在讨论")) return true
+                return card.callMethodOrNull("getHotspot") != null &&
+                    card.callMethodOrNullAs<Boolean>("hasHotspot") == true
+            }
+
+            fun isDiscussionTopCard(card: Any?): Boolean {
+                if (card == null) return false
+                val typeObj = card.callMethodOrNull("getType")
+                val typeStr = buildString {
+                    typeObj?.let {
+                        append(it.javaClass.name)
+                        append(' ')
+                        append(it.callMethodOrNullAs<String>("getName").orEmpty())
+                        append(' ')
+                        append(it.toString())
+                    }
+                }
+                if (typeStr.contains("HOTSPOT", ignoreCase = true)) return true
+                if (typeStr.contains("OPERATION", ignoreCase = true)) {
+                    val str = card.callMethodOrNull("getItem")?.toString()
+                        ?: card.callMethodOrNull("getOperation")?.toString()
+                        ?: card.toString()
+                    if (str.contains("大家在讨论") || str.contains("TOPIC")) return true
+                }
+                return false
+            }
+
+            fun isDiscussionOp(op: Any?): Boolean {
+                if (op == null) return false
+                val prefix = op.callMethodOrNullAs<String>("getPrefixText").orEmpty()
+                if (prefix.contains("大家在讨论")) return true
+                val typeObj = op.callMethodOrNull("getType")
+                val typeStr = buildString {
+                    typeObj?.let {
+                        append(it.javaClass.name)
+                        append(' ')
+                        append(it.callMethodOrNullAs<String>("getName").orEmpty())
+                        append(' ')
+                        append(it.toString())
+                    }
+                }
+                if (typeStr.contains("TOPIC", ignoreCase = true)) return true
+                return op.toString().contains("大家在讨论")
+            }
+
+            arrayOf(kMainListReplyClass, kDetailListReplyClass).forEach { cls ->
+                cls?.hookAfterMethod("getMixedCards") { param ->
+                    val list = param.result as? List<*> ?: return@hookAfterMethod
+                    if (list.isEmpty() || list.none { isHotspotMixedCard(it) }) return@hookAfterMethod
+                    HookCompat.markFired("block_comment_hotspot")
+                    param.result = list.filterNot { isHotspotMixedCard(it) }
+                }
+            }
+            arrayOf(mainListReplyClass, detailListReplyClass).forEach { cls ->
+                cls?.hookAfterMethod("getMixedCardsList") { param ->
+                    val list = param.result as? List<*> ?: return@hookAfterMethod
+                    if (list.isEmpty() || list.none { isHotspotMixedCard(it) }) return@hookAfterMethod
+                    HookCompat.markFired("block_comment_hotspot")
+                    param.result = list.filterNot { isHotspotMixedCard(it) }
+                }
+            }
+            kMainListReplyClass?.hookAfterMethod("getSubjectTopCards") { param ->
+                val list = param.result as? List<*> ?: return@hookAfterMethod
+                if (list.isEmpty() || list.none { isDiscussionTopCard(it) }) return@hookAfterMethod
+                HookCompat.markFired("block_comment_hotspot")
+                param.result = list.filterNot { isDiscussionTopCard(it) }
+            }
+            mainListReplyClass?.hookAfterMethod("getSubjectTopCardsList") { param ->
+                val list = param.result as? List<*> ?: return@hookAfterMethod
+                if (list.isEmpty() || list.none { isDiscussionTopCard(it) }) return@hookAfterMethod
+                HookCompat.markFired("block_comment_hotspot")
+                param.result = list.filterNot { isDiscussionTopCard(it) }
+            }
+            arrayOf(kMainListReplyClass, mainListReplyClass).forEach { cls ->
+                arrayOf("getOperationV2", "getOperation").forEach { m ->
+                    runCatching {
+                        cls?.hookAfterMethod(m) { param ->
+                            if (isDiscussionOp(param.result)) {
+                                HookCompat.markFired("block_comment_hotspot")
+                                param.result = null
+                            }
+                        }
+                    }
+                }
+            }
+        }
         HookCompat.mark(
             "block_word_search",
             kContentClass != null || contentClass != null,
@@ -166,13 +279,50 @@ class ProtoBufHook(classLoader: ClassLoader) : BaseHook(classLoader) {
                 }
             }
         }
+        val kListReplyClass =
+            "com.bapis.bilibili.app.resource.v1.KListReply".from(mClassLoader)
+        val listReplyClass =
+            "com.bapis.bilibili.app.resource.v1.ListReply".from(mClassLoader)
+        val moduleMossClass =
+            "com.bapis.bilibili.app.resource.v1.ModuleMoss".from(mClassLoader)
+        HookCompat.mark(
+            "block_modules",
+            kListReplyClass != null || listReplyClass != null || moduleMossClass != null,
+            buildList {
+                if (kListReplyClass != null) add("KListReply.getPools")
+                if (listReplyClass != null) add("ListReply.getPoolsList")
+                if (moduleMossClass != null) add("ModuleMoss")
+            }.joinToString("+").ifEmpty { "ModuleMoss" }
+        )
         if (hidden && blockModules) {
-            "com.bapis.bilibili.app.resource.v1.ModuleMoss".hookAfterMethod(
-                mClassLoader,
-                if (instance.useNewMossFunc) "executeList" else "list",
-                "com.bapis.bilibili.app.resource.v1.ListReq"
-            ) {
-                it.result?.callMethod("clearPools")
+            kListReplyClass?.hookAfterMethod("getPools") { param ->
+                val list = param.result as? List<*>
+                if (!list.isNullOrEmpty()) {
+                    HookCompat.markFired("block_modules")
+                    param.result = emptyList<Any>()
+                }
+            }
+            listReplyClass?.hookAfterMethod("getPoolsList") { param ->
+                val list = param.result as? List<*>
+                if (!list.isNullOrEmpty()) {
+                    HookCompat.markFired("block_modules")
+                    param.result = emptyList<Any>()
+                }
+            }
+            listReplyClass?.hookAfterMethod("getPoolsCount") { param ->
+                if ((param.result as? Int ?: 0) > 0) {
+                    HookCompat.markFired("block_modules")
+                    param.result = 0
+                }
+            }
+            runCatching {
+                moduleMossClass?.hookAfterMethod(
+                    if (instance.useNewMossFunc) "executeList" else "list",
+                    "com.bapis.bilibili.app.resource.v1.ListReq"
+                ) {
+                    HookCompat.markFired("block_modules")
+                    it.result?.callMethod("clearPools")
+                }
             }
         }
         if (blockViewPageAds) {

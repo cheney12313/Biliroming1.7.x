@@ -229,9 +229,11 @@ class SettingDialog(context: Context) : AlertDialog.Builder(context) {
             val url = URL(ModuleRuntime.res.getString(R.string.version_url))
             scope.launch {
                 val result = fetchJson(url) ?: return@launch
-                val newestVer = result.optString("name")
+                val rawVer = result.optString("tag_name").ifEmpty { result.optString("name") }
+                val newestVer = rawVer.removePrefix("v").removePrefix("V")
                 val versionName = BuildConfig.VERSION_NAME
-                if (newestVer.isNotEmpty() && versionName != newestVer) {
+                val currentVer = versionName.removePrefix("v").removePrefix("V")
+                if (newestVer.isNotEmpty() && currentVer != newestVer) {
                     searchItems.forEach { it.restore() }
                     findPreference("version").summary = "${versionName}（最新版$newestVer）"
                     (findPreference("about") as PreferenceCategory).addPreference(
@@ -364,6 +366,13 @@ class SettingDialog(context: Context) : AlertDialog.Builder(context) {
                 "custom_theme" to "custom_theme",
                 "block_word_search" to "block_word_search",
                 "disable_story_full" to "disable_story_full",
+                "forbid_player_long_click_accelerate" to "forbid_player_long_click_accelerate",
+                "comment_copy_enhance" to "comment_copy_enhance",
+                "block_comment_hotspot" to "block_comment_hotspot",
+                "block_modules" to "block_modules",
+                "remove_vip_section" to "remove_vip_section",
+                "skip_video_ad" to "skip_video_ad",
+                "skip_reward_ad" to "skip_reward_ad",
             )
             compatGates.forEach { (pref, gate) ->
                 if (HookCompat.isUnsupported(gate) == true) {
@@ -840,7 +849,7 @@ class SettingDialog(context: Context) : AlertDialog.Builder(context) {
             }
 
             // 按「我的」页实际顺序排序：常用 → 我的服务 → 创作中心 → 游戏中心 → 更多服务
-            val categoryOrder = listOf("常用", "我的服务", "创作中心", "游戏中心", "更多服务")
+            val categoryOrder = listOf("常用", "我的服务", "创作中心", "推荐服务", "游戏中心", "更多服务")
             drawerItems.sortWith(
                 compareBy {
                     categoryOrder.indexOf(it.category).let { idx ->

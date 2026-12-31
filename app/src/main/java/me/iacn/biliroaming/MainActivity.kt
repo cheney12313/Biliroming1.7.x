@@ -122,8 +122,10 @@ class MainActivity : Activity() {
 
         private fun checkUpdate() = scope.launch {
             val result = fetchJson(resources.getString(R.string.version_url)) ?: return@launch
-            val newestVer = result.optString("name")
-            if (newestVer.isNotEmpty() && BuildConfig.VERSION_NAME != newestVer) {
+            val rawVer = result.optString("tag_name").ifEmpty { result.optString("name") }
+            val newestVer = rawVer.removePrefix("v").removePrefix("V")
+            val currentVer = BuildConfig.VERSION_NAME.removePrefix("v").removePrefix("V")
+            if (newestVer.isNotEmpty() && currentVer != newestVer) {
                 findPreference("version").summary = "${BuildConfig.VERSION_NAME}（最新版$newestVer）"
                 (findPreference("about") as PreferenceCategory).addPreference(Preference(activity).apply {
                     key = "update"

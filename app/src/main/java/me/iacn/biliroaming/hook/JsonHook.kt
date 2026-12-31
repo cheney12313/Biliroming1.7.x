@@ -376,11 +376,12 @@ class JsonHook(classLoader: ClassLoader) : BaseHook(classLoader) {
                     drawerItems.clear()
                     val hides = sPrefs.getStringSet("hided_drawer_items", mutableSetOf())!!
                     if (platform == "android_hd") {
-                        listOf(result.getObjectFieldOrNullAs<MutableList<*>?>("padSectionList"),
-                               result.getObjectFieldOrNullAs<MutableList<*>?>("recommendSectionList"),
-                               result.getObjectFieldOrNullAs<MutableList<*>?>("moreSectionList")
-                        ).forEach {
-                            it?.removeAll { items ->
+                        listOf(
+                            "常用" to result.getObjectFieldOrNullAs<MutableList<*>?>("padSectionList"),
+                            "推荐服务" to result.getObjectFieldOrNullAs<MutableList<*>?>("recommendSectionList"),
+                            "更多服务" to result.getObjectFieldOrNullAs<MutableList<*>?>("moreSectionList")
+                        ).forEach { (secCategory, secList) ->
+                            secList?.removeAll { items ->
                                 // 分析内容
                                 val title = items?.getObjectFieldAs<String>("title")
                                 val uri = items?.getObjectFieldAs<String>("uri")
@@ -395,9 +396,9 @@ class JsonHook(classLoader: ClassLoader) : BaseHook(classLoader) {
                                     return@removeAll false
                                 }
 
-                                val showing = id !in hides
+                                val showing = id !in hides && title !in hides && secCategory !in hides
                                 // 将结果写入 drawerItems
-                                drawerItems.add(BottomItem(title, uri, id, showing))
+                                drawerItems.add(BottomItem(title, uri, id, showing, secCategory))
                                 // 去除红点
                                 if (sPrefs.getBoolean("purify_drawer_reddot", false)) items?.setIntField("redDot",0)
                                 showing.not()
@@ -406,9 +407,9 @@ class JsonHook(classLoader: ClassLoader) : BaseHook(classLoader) {
                     } else {
                         result.getObjectFieldOrNullAs<MutableList<*>?>("sectionListV2")?.forEach { sections ->
                             try {
-                                // 将标题写入 drawerItems
-                                val bigTitle = sections?.getObjectFieldOrNull("title").toString()
-                                if (bigTitle != "null") drawerItems.add(BottomItem("【标题项目】", null, bigTitle, bigTitle !in hides))
+                                val rawTitle = sections?.getObjectFieldOrNull("title")?.toString().orEmpty()
+                                val sectionCategory = rawTitle.takeIf { it.isNotEmpty() && it != "null" } ?: "常用"
+                                val groupHidden = sectionCategory != "常用" && sectionCategory in hides
                                 // 去除项目
                                 sections?.getObjectFieldOrNullAs<MutableList<*>?>("itemList")
                                     ?.removeAll { items ->
@@ -431,9 +432,9 @@ class JsonHook(classLoader: ClassLoader) : BaseHook(classLoader) {
                                             return@removeAll false
                                         }
 
-                                        val showing = id !in hides
+                                        val showing = !groupHidden && id !in hides && title !in hides
                                         // 将结果写入 drawerItems
-                                        drawerItems.add(BottomItem(title, uri, id, showing))
+                                        drawerItems.add(BottomItem(title, uri, id, showing, sectionCategory))
                                         // 去除红点
                                         if (sPrefs.getBoolean("purify_drawer_reddot", false)) items?.setIntField("redDot", 0)
                                         showing.not()
@@ -442,10 +443,10 @@ class JsonHook(classLoader: ClassLoader) : BaseHook(classLoader) {
                                 val button = sections?.getObjectFieldOrNull("button")
                                 if (button != null) {
                                     val buttonText = button.getObjectField("text").toString()
-                                    val showing = buttonText !in hides
-                                    if (buttonText != "null") {
+                                    val showing = !groupHidden && buttonText !in hides
+                                    if (buttonText != "null" && buttonText.isNotEmpty()) {
                                         val uri = button.getObjectFieldAs<String>("jumpUrl")
-                                        drawerItems.add(BottomItem("按钮：", uri, buttonText, showing))
+                                        drawerItems.add(BottomItem("按钮：$buttonText", uri, buttonText, showing, sectionCategory))
                                         if (!showing) sections.setObjectField("button", null)
                                     }
                                 }
@@ -487,9 +488,9 @@ class JsonHook(classLoader: ClassLoader) : BaseHook(classLoader) {
                             val text = liveTip.getObjectFieldAs<String>("text")
                             val id = liveTip.getObjectField("id").toString()
                             val url = liveTip.getObjectFieldAs<String>("url")
-                            val showing = id !in hides
+                            val showing = id !in hides && text !in hides
                             drawerItems.add(BottomItem(
-                                name = text, id = id, uri = url, showing = showing
+                                name = text, id = id, uri = url, showing = showing, category = "创作中心"
                             ))
                             if (!showing) {
                                 result.setObjectField("liveTip", null)
@@ -498,6 +499,12 @@ class JsonHook(classLoader: ClassLoader) : BaseHook(classLoader) {
 
                     }
                     accountMineClass.findFieldOrNull("vipSectionRight")?.set(result, null)
+                    if (sPrefs.getBoolean("hidden", false) && sPrefs.getBoolean("remove_vip_section", false)) {
+                        accountMineClass.findFieldOrNull("modularVipSection")?.set(result, null)
+                        accountMineClass.findFieldOrNull("vipSectionV2")?.set(result, null)
+                        accountMineClass.findFieldOrNull("vipSection")?.set(result, null)
+                        accountMineClass.findFieldOrNull("useModularVipSection")?.setBoolean(result, false)
+                    }
                     if (sPrefs.getBoolean("custom_theme", false)) {
                         if (instance.clientVersionCode >= 7480200) {
                             garbEntranceClass?.new()?.apply {

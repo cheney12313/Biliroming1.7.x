@@ -123,15 +123,9 @@
             android:title="@string/comment_copy_title" />
 
         <SwitchPreference
-            android:dependency="comment_copy"
             android:key="comment_copy_enhance"
             android:summary="@string/comment_copy_enhance_summary"
             android:title="@string/comment_copy_enhance_title" />
-
-        <SwitchPreference
-            android:key="copy_comment"
-            android:summary="@string/copy_comment_summary"
-            android:title="@string/copy_comment_title" />
 
         <SwitchPreference
             android:key="mini_program"
@@ -254,6 +248,11 @@
             android:key="block_comment_guide"
             android:summary="@string/block_comment_guide_summary"
             android:title="@string/block_comment_guide_title" />
+
+        <SwitchPreference
+            android:key="block_comment_hotspot"
+            android:summary="@string/block_comment_hotspot_summary"
+            android:title="@string/block_comment_hotspot_title" />
 
         <SwitchPreference
             android:key="disable_auto_refresh"
@@ -588,12 +587,21 @@
             android:title="@string/version" />
 
         <Preference
+            android:key="repo"
+            android:summary="@string/repo_summary"
+            android:title="@string/repo_title">
+            <intent
+                android:action="android.intent.action.VIEW"
+                android:data="@string/github_url" />
+        </Preference>
+
+        <Preference
             android:key="author"
             android:summary="@string/author_list"
             android:title="@string/author">
             <intent
                 android:action="android.intent.action.VIEW"
-                android:data="@string/github_url" />
+                android:data="@string/upstream_github_url" />
         </Preference>
 
         <Preference

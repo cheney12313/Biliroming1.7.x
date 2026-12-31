@@ -33,10 +33,13 @@ class BilibiliSponsorBlock(
             val request = Request.Builder()
                 .url(url)
                 .header("origin", "BiliRoaming")
-                .header("x-ext-version", "1.7.0")
+                .header("x-ext-version", me.iacn.biliroaming.BuildConfig.VERSION_NAME)
                 .build()
 
             return@withContext httpClient.newCall(request).execute().use { resp ->
+                if (resp.code == 404) {
+                    return@use emptyList()
+                }
                 if (!resp.isSuccessful) {
                     Log.e("HTTP request failed with code: ${resp.code}")
                     return@use null
@@ -88,7 +91,8 @@ class BilibiliSponsorBlock(
                 break
             }
             return segments
-                .filter { it.cid == this.cid }
+                .filter { it.cid.isEmpty() || it.cid == "0" || this.cid.isEmpty() || it.cid == this.cid }
+                .filter { it.actionType != "mute" }
                 .sortedBy { it.segment[0] }
         } catch (_: JSONException) {
             return null
